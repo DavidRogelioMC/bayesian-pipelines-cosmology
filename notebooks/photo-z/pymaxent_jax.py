@@ -14,7 +14,6 @@ __status__     = "Production"
 import jax
 import jax.numpy as jnp
 from jax.scipy import optimize
-from scipy.integrate import quad
 from scipy.optimize import fsolve
 
 
@@ -167,8 +166,13 @@ def residual_c(lamb, mu, bnds):
     neqs = len(lamb)
     rhs = jnp.zeros(neqs)
 
+    num_points = 1000
+    xs = jnp.linspace(a, b, num = num_points)
+    dx = (b - a) / (num_points - 1)
+    
     for k in range(0, neqs):
-        rhs = rhs.at[k].set(quad(integrand, a, b, args=(lamb, k))[0] - mu[k])
+        integrand_values = integrand(xs, lamb, k)
+        rhs = rhs.at[k].set(jnp.sum((integrand_values[:-1] + integrand_values[1:]) * dx / 2) - mu[k])
     return rhs
 
 def maxent_reconstruct_c(mu, bnds=[-jnp.inf, jnp.inf]):
