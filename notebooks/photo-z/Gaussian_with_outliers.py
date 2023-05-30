@@ -1,82 +1,75 @@
+import jax.numpy as jnp
 import numpy as np
+import jax
 
 
-def get_dnGdz(nzs, zs, Nbins):
-    meanz = []
+seed = jax.random.PRNGKey(0)  # Initialize a random key
 
-	for i in range(Nbins):
-    	meanz.append(np.sum(nzs[i]*z_shear))
-  
-	meanz = np.array(meanz)
-	sigma = 0.05 * (1 + meanz)
 
-	dz = np.zeros(Nbins)
+def get_moments(nzs, zs, Nbins):
+    mean = jnp.sum(nzs * zs, axis=1)
+    std = jnp.sum(nzs * (zs - mean[:, None])**2, axis=1)
+    return mean, std
 
-	dnGdz = np.zeros((Nbins, len(zgrid)))
 
-	for binn in range(Nbins):
-    	for i in range(len(zgrid)):
-        	dnGdz[binn][i] = gaussian_int(zgrid[i], dz, sigma, binn, z_shear, nz_shear)
+def get_dnGdz(nzs, zs, Nbins, binn):
+    zgrid = jnp.linspace(jnp.min(zs), jnp.max(zs), 300)
+    mean, std = get_moments(nzs, zs, Nbins)
 
-    return dnGdz
+    dnGdz = jnp.empty((Nbins, len(zgrid)))
+
+    for i in range(len(zgrid)):
+    	dnGdz = dnGdz.at[binn, i].set(gaussian_int(zgrid[i], std[binn], binn, zs, nzs[binn]))
+    return dnGdz, zgrid
 
 
 def reconstructed_pdf(dnGdz, c, binn, Nbins):
-    
-    sumc1 = 0
-    for i in range(Nbins):
-        for j in range(Nbins):
-            if i!=j:
-                sumc1 += c[i][j]
-                
+    n_rows, n_cols = c.shape
+    unmasked = ~jnp.eye(n_rows, n_cols, dtype=bool)
+    sumc1 = jnp.sum(c, where = unmasked)
+
     sumc2 = 0
     for i in range(Nbins):
         for j in range(Nbins):
-            if i!=j:
-                sumc2 += c[i][j] * dnGdz[j, :]
-                
+            if i != j:
+                sumc2 += c[i, j] * dnGdz[j, :]
+    
     return dnGdz[binn, :] * (1 - sumc1) + sumc2
 
 
 def outlier_fraction(c):
-    sumc2 = 0
-    for i in range(Nbins):
-        for j in range(Nbins):
-            if i!=j:
-                sumc2 += c[i][j]
-    print("Outlier fraction:", sumc2)
-    return sumc2
+	n_rows, n_cols = c.shape
+	unmasked = ~jnp.eye(n_rows, n_cols, dtype=bool)
+	sumc2 = jnp.sum(c, where = unmasked)
+	print("Outlier fraction per bin:", sumc2)
+	return sumc2
 
 
 def mixing_matrix(Nbins):
-    c = np.zeros((Nbins, Nbins))
-
-	for i in range(Nbins):
-    	for j in range(Nbins):
-        	if i!=j:
-            	c[i,j] = np.random.uniform(0, 0.05) # outliers
-        	else:
-            	c[i,j] = np.random.uniform(0.7, 1)
-
-	c /= np.sum(c)
+	c = jax.random.uniform(key = seed, shape = (Nbins, Nbins), minval = 0, maxval = 1)
+	c /= jnp.sum(c)
 	#outlier_fraction(c) # Reactivate if you want outlier fraction to be computed and printed.
-    return sumc2
+	return c
 
 
-def gaussian_int(z, dz, sigma, i, zph, nz_shear):
-    g = (1 / np.sqrt(2 * np.pi * sigma[i])) * np.exp(-0.5 * (z - zph - dz[i])**2 / sigma[i]**2)
-    prod = g * nz_shear[i]
-    return np.sum(prod)
+def gaussian_int(z, std_b, binn, zs, nzs_b):
+	dz = 0 # no shift to the mean for that bin
+	g = (1 / jnp.sqrt(2 * np.pi * std_b)) * jnp.exp(-0.5 * (z - zs - dz)**2 / std_b**2)
+	prod = g * nzs_b
+	return jnp.sum(prod)
 
 
-def run(nzs, zs, binn):
+def run(nzs, zs):
 	"""
-	This code follows: https://arxiv.org/pdf/2007.12795.pdf
+	This code follows: https://ui.adsabs.harvard.edu/abs/2020JCAP...12..001S/abstract
 	binn: the tomographic bin you want to reconstruct the PDF for (typical values: 0,...,4)
 	mixing matrix: this is how you define the outlier distribution, default set to random
 	"""
+	sol, xs = [], []
 	Nbins = len(nzs)
-	dnGdz = get_dnGdz(nzs, zs, Nbins)
-	c = mixing_matrix(Nbins)
-    sol = reconstructed_pdf(dnGdz, c, binn)
-    return xs, sol
+	for binn in range(Nbins):
+		dnGdz, zgrid = get_dnGdz(nzs, zs, Nbins, binn)
+		c = mixing_matrix(Nbins)
+		sol_0 = reconstructed_pdf(dnGdz, c, binn, Nbins)
+		sol.append(sol_0)
+	return zgrid, sol
