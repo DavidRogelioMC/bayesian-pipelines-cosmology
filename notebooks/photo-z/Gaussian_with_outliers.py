@@ -6,8 +6,8 @@ seed = jax.random.PRNGKey(0)  # Initialize a random key
 
 
 def get_moments(nzs, zs, Nbins):
-    mean = jnp.sum(nzs * zs, axis=1)
-    std = jnp.sum(nzs * (zs - mean[:, None])**2, axis=1)
+    mean = jnp.sum(nzs * zs, axis=1) / np.sum(nzs, axis=1)
+    std = jnp.sqrt(jnp.sum(nzs * (zs - mean[:, None])**2, axis=1)) / np.sum(nzs, axis=1)
     return mean, std
 
 
