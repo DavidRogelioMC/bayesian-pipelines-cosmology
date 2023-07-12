@@ -24,7 +24,7 @@ def run(nzs, zs):
     N_moments = [9, 9, 6, 5, 8]
 
     for i in range(len(nzs)):
-        x_0, sol_0 = reconstruct_from_moments(nzs[i](zs), zs, N_moments[i])
+        x_0, sol_0 = reconstruct_from_moments(nzs[i], zs, N_moments[i])
         sol0 = lambda x: jnp.interp(x, x_0, sol_0)
         xs.append(xs)
         sol.append(sol_0)
