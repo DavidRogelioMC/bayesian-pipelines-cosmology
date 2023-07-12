@@ -12,7 +12,7 @@ def get_moments(nzs, zs, Nbins):
 
 
 def get_dnGdz(nzs, zs, Nbins, binn):
-    zgrid = jnp.linspace(jnp.min(zs), jnp.max(zs), 300)
+    zgrid = jnp.linspace(jnp.min(zs), jnp.max(zs), len(zs))
     mean, std = get_moments(nzs, zs, Nbins)
 
     dnGdz = jnp.empty((Nbins, len(zgrid)))
