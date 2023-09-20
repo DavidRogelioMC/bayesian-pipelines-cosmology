@@ -1,5 +1,6 @@
+import numpy as np
+
 import sys
-sys.path.append("/Users/eleni/Desktop/desc/qp")
 
 from scipy.interpolate import interp1d
 
@@ -12,27 +13,16 @@ Based on: https://github.com/aimalz/qp/blob/ac1fdaa6cdd6da5f168db1d097ee92379939
 
 def quantile(nzs, zs):
 	n_pdfs = len(nzs)
-	E0 = qp.Ensemble(n_pdfs, gridded=(zs, nzs), vb=False)
-	samples = E0.sample(1000)
+	E0 = qp.Ensemble(qp.interp, dict(xvals=zs, yvals=nzs))
+	samples = E0.rvs(1000)
 	
-	sol, xs = [], []
-	for i in range(n_pdfs):	
-		P = qp.PDF(samples=samples[i], limits=(0, 2.5), vb=False)
-		P.plot()
-		#quantiles = P.quantize(N=10)
-		#x_0, sol_0 = P.approximate(zs, using=quantiles)
-		x_0, sol_0 = P.approximate(zs, using=None, vb=False)
-		xs.append(x_0)
-		sol.append(sol_0)
-	return xs, sol
+	P = E0.pdf(zs)
+	quants = np.linspace(0, 1, 1000)
+	ens_q = E0.convert_to(qp.quant_gen, quants=quants, pdf_constructor_name='piecewise_constant')
+	sol_0 = ens_q.pdf(zs)
+	return zs, sol_0
 
 
-def run(nzs, zs):	
+def run(nzs, zs, placeholder=0):	
 	xs, sol_f = quantile(nzs, zs)
-
-	sol = []
-	for i in range(len(nzs)):		
-		# We use scipy such that the interpolation behaves better with the forward model.
-		sol_0 = interp1d(xs[i], sol_f[i], fill_value = "extrapolate")
-		sol.append(sol_0)
-	return xs, sol
+	return xs, sol_f
