@@ -7,7 +7,7 @@ from scipy.interpolate import interp1d
 import qp
 
 """
-Based on: https://github.com/aimalz/qp/blob/ac1fdaa6cdd6da5f168db1d097ee92379939b87d/docs/notebooks/demo.ipynb
+Based on https://github.com/LSSTDESC/qp/blob/main/nb/quantile_parameterization_demo.ipynb
 """
 
 
@@ -24,5 +24,15 @@ def quantile(nzs, zs):
 
 
 def run(nzs, zs, placeholder=0):	
-	xs, sol_f = quantile(nzs, zs)
-	return xs, sol_f
+	sol, xs = [], []
+
+	for i in range(len(nzs)):
+		x_0, sol_0 = quantile(nzs[i](zs), zs)
+      
+		# We use scipy such that the interpolation behaves better with the forward model.
+		sol_0 = interp1d(x_0, sol_0, fill_value = "extrapolate")
+
+		xs.append(xs)
+		sol.append(sol_0)
+
+	return xs, sol
