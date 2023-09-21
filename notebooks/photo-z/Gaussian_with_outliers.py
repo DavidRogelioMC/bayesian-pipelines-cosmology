@@ -1,13 +1,15 @@
 import jax.numpy as jnp
+import numpy as np
 import jax
 
+from scipy.interpolate import interp1d
 
 seed = jax.random.PRNGKey(0)  # Initialize a random key
 
 
 def get_moments(nzs, zs, Nbins):
-    mean = jnp.sum(nzs * zs, axis=1) / np.sum(nzs, axis=1)
-    std = jnp.sqrt(jnp.sum(nzs * (zs - mean[:, None])**2, axis=1)/ np.sum(nzs, axis=1)) 
+    mean = jnp.sum(nzs * zs) / np.sum(nzs)
+    std = jnp.sqrt(jnp.sum(nzs * (zs - mean)**2)/ np.sum(nzs)) 
     return mean, std
 
 
@@ -18,7 +20,7 @@ def get_dnGdz(nzs, zs, Nbins, binn):
     dnGdz = jnp.empty((Nbins, len(zgrid)))
 
     for i in range(len(zgrid)):
-    	dnGdz = dnGdz.at[binn, i].set(gaussian_int(zgrid[i], std[binn], binn, zs, nzs[binn]))
+    	dnGdz = dnGdz.at[binn, i].set(gaussian_int(zgrid[i], std, binn, zs, nzs))
     return dnGdz, zgrid
 
 
@@ -58,17 +60,19 @@ def gaussian_int(z, std_b, binn, zs, nzs_b):
 	return jnp.sum(prod)
 
 
-def run(nzs, zs):
+def run(nzs, zs, c):
 	"""
 	This code follows: https://ui.adsabs.harvard.edu/abs/2020JCAP...12..001S/abstract
-	binn: the tomographic bin you want to reconstruct the PDF for (typical values: 0,...,4)
+	i: the tomographic bin you want to reconstruct the PDF for (typical values: 0,...,4)
 	mixing matrix: this is how you define the outlier distribution, default set to random
 	"""
-	sol, xs = [], []
+	sol = []
 	Nbins = len(nzs)
-	for binn in range(Nbins):
-		dnGdz, zgrid = get_dnGdz(nzs, zs, Nbins, binn)
-		c = mixing_matrix(Nbins)
-		sol_0 = reconstructed_pdf(dnGdz, c, binn, Nbins)
+	for i in range(Nbins):
+		dnGdz, zgrid = get_dnGdz(nzs[i](zs), zs, Nbins, i)
+		#c = mixing_matrix(Nbins)
+		sol_0 = reconstructed_pdf(dnGdz, c, i, Nbins)
+		sol_0 = interp1d(zgrid, sol_0, fill_value = "extrapolate")
+
 		sol.append(sol_0)
 	return zgrid, sol
