@@ -22,6 +22,15 @@ def quantile(nzs, zs):
 	return zs, sol_0
 
 
-def run(nzs, zs, placeholder=0): 
-	xs, sol = quantile(nzs(zs), zs)
-	return xs, sol
+def run(nzs, zs, N):	
+ 	sol, xs = [], []
+
+ 	for i in range(N):
+ 		x_0, sol_0 = quantile(nzs[i](zs), zs)
+
+ 		# We use scipy such that the interpolation behaves better with the forward model.
+ 		sol_0 = interp1d(x_0, sol_0, fill_value = "extrapolate")
+
+ 		xs.append(xs)
+ 		sol.append(sol_0)
+ 	return xs, sol
