@@ -26,7 +26,7 @@ def run(nzs, zs, N):
  	sol, xs = [], []
 
  	for i in range(N):
- 		x_0, sol_0 = quantile(nzs[i](zs), zs)
+ 		x_0, sol_0 = quantile(nzs[i], zs)
 
  		# We use scipy such that the interpolation behaves better with the forward model.
  		sol_0 = interp1d(x_0, sol_0, fill_value = "extrapolate")

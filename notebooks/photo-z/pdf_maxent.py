@@ -21,11 +21,11 @@ def reconstruct_from_moments(p, x, N):
     return x, sol(x)
 
 
-def run(nzs, zs, N_moments):
+def run(nzs, zs, N_moments, N):
     sol, xs = [], []
 
-    for i in range(len(nzs)):
-        x_0, sol_0 = reconstruct_from_moments(nzs[i](zs), zs, N_moments[i])
+    for i in range(N):
+        x_0, sol_0 = reconstruct_from_moments(nzs[i], zs, N_moments[i])
         #sol0 = lambda x: jnp.interp(x, x_0, sol_0)
       
         # We use scipy such that the interpolation behaves better with the forward model.

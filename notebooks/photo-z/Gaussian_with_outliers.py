@@ -60,16 +60,16 @@ def gaussian_int(z, std_b, binn, zs, nzs_b):
 	return jnp.sum(prod)
 
 
-def run(nzs, zs, c):
+def run(nzs, zs, c, Nbins):
 	"""
 	This code follows: https://ui.adsabs.harvard.edu/abs/2020JCAP...12..001S/abstract
 	i: the tomographic bin you want to reconstruct the PDF for (typical values: 0,...,4)
 	mixing matrix: this is how you define the outlier distribution, default set to random
 	"""
 	sol = []
-	Nbins = len(nzs)
+    
 	for i in range(Nbins):
-		dnGdz, zgrid = get_dnGdz(nzs[i](zs), zs, Nbins, i)
+		dnGdz, zgrid = get_dnGdz(nzs[i], zs, Nbins, i)
 		#c = mixing_matrix(Nbins)
 		sol_0 = reconstructed_pdf(dnGdz, c, i, Nbins)
 		sol_0 = interp1d(zgrid, sol_0, fill_value = "extrapolate")
