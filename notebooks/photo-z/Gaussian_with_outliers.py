@@ -15,7 +15,7 @@ def get_moments(nzs, zs, Nbins):
 
 def get_dnGdz(nzs, zs, Nbins, binn):
     zgrid = jnp.linspace(jnp.min(zs), jnp.max(zs), len(zs))
-    mean, std = get_moments(nzs, zs, Nbins)
+    _, std = get_moments(nzs, zs, Nbins)
 
     dnGdz = jnp.empty((Nbins, len(zgrid)))
 
@@ -55,6 +55,7 @@ def mixing_matrix(Nbins):
 
 def gaussian_int(z, std_b, binn, zs, nzs_b):
 	dz = 0 # no shift to the mean for that bin
+	std_b = 0.05
 	g = (1 / jnp.sqrt(2 * np.pi * std_b)) * jnp.exp(-0.5 * (z - zs - dz)**2 / std_b**2)
 	prod = g * nzs_b
 	return jnp.sum(prod)
@@ -69,10 +70,11 @@ def run(nzs, zs, c, Nbins):
 	sol = []
     
 	for i in range(Nbins):
+		print()
 		dnGdz, zgrid = get_dnGdz(nzs[i], zs, Nbins, i)
 		#c = mixing_matrix(Nbins)
 		sol_0 = reconstructed_pdf(dnGdz, c, i, Nbins)
-		sol_0 = interp1d(zgrid, sol_0, fill_value = "extrapolate")
+		sol_0 = interp1d(zgrid, sol_0*np.trapz(nzs[i])/np.trapz(sol_0), fill_value = "extrapolate")
 
 		sol.append(sol_0)
 	return zgrid, sol
