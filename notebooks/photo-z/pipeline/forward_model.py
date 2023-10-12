@@ -41,7 +41,7 @@ def forward_model(box_size, # In Mpc/h
                   photoz,			# Method of n(z) parameterization
                   z_shear,			# redshift grid on which n(z) is computed
                   nz_shear,			# n(z) to parameterize
-                  ):
+                  args)              # arguments for each parameterization method):
     """This function defines the top-level forward model for our observations"""
     # Sampling cosmological parameters and defines cosmology
     Omega_c = numpyro.sample('Omega_c', dist.Uniform(0.1, 0.9))
@@ -59,6 +59,7 @@ def forward_model(box_size, # In Mpc/h
 
     #Create photoz systematics parameters, and create derived nz 
     if photoz == 'mean_shift':
+        # args here will be bw, zmax, mean and std
         nz_shears = [jc.redshift.kde_nz(z_shear,  
                                     nz_shear[i,:], 
                                    bw=0.01, zmax=2.5) for i in range(nz_shear.shape[0])] 
@@ -67,11 +68,15 @@ def forward_model(box_size, # In Mpc/h
                                             zmax=2.5) 
                 for i, nzi in enumerate(nz_shears)]
     elif photoz == 'pme':
+        # args here will be N_moments equal in length to the number of bins
+        # and shifts to each moment
         N_moments = [7,8,4,4,4]
         _, nzs_s_sys = pme.run(nz_shear, z_shear, N_moments, len(nz_shear))   
     elif photoz == 'quantiles':
+        # args here will be the shift
         _, nzs_s_sys = qn.run(nz_shear, z_shear, len(nz_shear))
     elif photoz == 'gaussian_outliers':
+        # args here will be the mean, std and outliers matrix
         N_bins = len(nz_shear)
         c = jnp.zeros((N_bins, N_bins))
 
