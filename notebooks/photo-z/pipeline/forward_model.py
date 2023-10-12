@@ -127,4 +127,5 @@ def run(box_size, nc, field_size, field_npix, sigma_e, galaxy_density, photoz, z
 	jnp.savez(fname, traces=traces)   
 	return traces
 
-#run([400., 400., 4000.], [4,4,40], 20, 128, 0.25, 10, 'gaussian_outliers', z_shear, nz_shear, 'gaussian_outliers')
+#run([400., 400., 4000.], [4,4,40], 20, 128, 0.25, 10, 'mean_shift', z_shear, nz_shear, 'tracers_mean_shift')
+
