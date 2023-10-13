@@ -31,6 +31,8 @@ nz_shear_obs = f['nz_shear']
 nz_shear_gt = f['nz_truth']
 nz_shear = nz_shear_obs
 
+method = sys.argv[1]
+
 
 def forward_model(box_size, # In Mpc/h
                   nc,         # Number of pixels
@@ -131,5 +133,5 @@ def run(box_size, nc, field_size, field_npix, sigma_e, galaxy_density, photoz, z
 	jnp.savez(fname, traces=traces)   
 	return traces
 
-run([400., 400., 4000.], [4,4,40], 20, 128, 0.25, 10, 'quantiles', z_shear, nz_shear, 'tracers_quantiles', 0.01)
+run([400., 400., 4000.], [4,4,40], 20, 128, 0.25, 10, str(method), z_shear, nz_shear, 'tracers_'+str(method), [0, 0.01, jnp.zeros((len(nz_shear), len(nz_shear)))])
 
