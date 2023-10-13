@@ -25,11 +25,11 @@ import quantiles as qn
 params = pickle.load(open( "camels_25_64_pkloss.params", "rb" ) )
 
 
-#f = jnp.load("mock_observations.npz")
-#z_shear = f['z_shear']
-#nz_shear_obs = f['nz_shear']
-#nz_shear_gt = f['nz_truth']
-#nz_shear = nz_shear_obs
+f = jnp.load("mock_observations.npz")
+z_shear = f['z_shear']
+nz_shear_obs = f['nz_shear']
+nz_shear_gt = f['nz_truth']
+nz_shear = nz_shear_obs
 
 
 def forward_model(box_size, # In Mpc/h
@@ -41,7 +41,7 @@ def forward_model(box_size, # In Mpc/h
                   photoz,			# Method of n(z) parameterization
                   z_shear,			# redshift grid on which n(z) is computed
                   nz_shear,			# n(z) to parameterize
-                  args)              # arguments for each parameterization method):
+                  args):              # arguments for each parameterization method):
     """This function defines the top-level forward model for our observations"""
     # Sampling cosmological parameters and defines cosmology
     Omega_c = numpyro.sample('Omega_c', dist.Uniform(0.1, 0.9))
@@ -59,24 +59,31 @@ def forward_model(box_size, # In Mpc/h
 
     #Create photoz systematics parameters, and create derived nz 
     if photoz == 'mean_shift':
+        bw, zmax = 0.01, 2.5
+        mean, std = 0, 0.01
         # args here will be bw, zmax, mean and std
         nz_shears = [jc.redshift.kde_nz(z_shear,  
                                     nz_shear[i,:], 
-                                   bw=0.01, zmax=2.5) for i in range(nz_shear.shape[0])] 
+                                   bw=bw, zmax=zmax) for i in range(nz_shear.shape[0])] 
         nzs_s_sys = [jc.redshift.systematic_shift(nzi, 
-                                            numpyro.sample('dz%d'%i, dist.Normal(0, 0.01)), 
-                                            zmax=2.5) 
+                                            numpyro.sample('dz%d'%i, dist.Normal(mean, std)), 
+                                            zmax=zmax) 
                 for i, nzi in enumerate(nz_shears)]
     elif photoz == 'pme':
         # args here will be N_moments equal in length to the number of bins
         # and shifts to each moment
         N_moments = [7,8,4,4,4]
-        _, nzs_s_sys = pme.run(nz_shear, z_shear, N_moments, len(nz_shear))   
+        shifts = [0.1, 0.1, 0.1, 0.1, 0.1]
+        _, nzs_s_sys = pme.run(nz_shear, z_shear, len(nz_shear), N_moments, shifts)   
     elif photoz == 'quantiles':
-        # args here will be the shift
-        _, nzs_s_sys = qn.run(nz_shear, z_shear, len(nz_shear))
+        # args here will be dz, not yet implemented
+        dz = 1
+        _, nzs_s_sys = qn.run(nz_shear, z_shear, len(nz_shear), dz)
     elif photoz == 'gaussian_outliers':
         # args here will be the mean, std and outliers matrix
+
+        dz, std_b = 0, 0.01
+
         N_bins = len(nz_shear)
         c = jnp.zeros((N_bins, N_bins))
 
@@ -85,7 +92,7 @@ def forward_model(box_size, # In Mpc/h
                 if i != j:
                 	c = c.at[i, j].set(0.01/(N_bins-1))
         
-        _, nzs_s_sys = go.run(nz_shear, z_shear, c, len(nz_shear))
+        _, nzs_s_sys = go.run(nz_shear, z_shear, len(nz_shear), dz, std_b, c)
     
     # Defining the coordinate grid for lensing map
     xgrid, ygrid = jnp.meshgrid(jnp.linspace(0, field_size, field_npix, endpoint=False), # range of X coordinates
@@ -105,7 +112,7 @@ def forward_model(box_size, # In Mpc/h
     return observed_maps
 
 
-def run(box_size, nc, field_size, field_npix, sigma_e, galaxy_density, photoz, z_shear, nz_shear, fname):
+def run(box_size, nc, field_size, field_npix, sigma_e, galaxy_density, photoz, z_shear, nz_shear, fname, args):
 	"""
 	Some reasonable values are:
 	box_size=[400., 400., 4000.], # In Mpc/h
@@ -118,7 +125,7 @@ def run(box_size, nc, field_size, field_npix, sigma_e, galaxy_density, photoz, z
 	"""
 	PRNGKey = jax.random.PRNGKey(0)
 
-	wrapped_model = partial(forward_model, box_size=box_size, nc = nc, field_size = field_size, field_npix = field_npix, sigma_e = sigma_e, galaxy_density = galaxy_density, photoz=photoz, z_shear=z_shear, nz_shear=nz_shear)
+	wrapped_model = partial(forward_model, box_size=box_size, nc = nc, field_size = field_size, field_npix = field_npix, sigma_e = sigma_e, galaxy_density = galaxy_density, photoz=photoz, z_shear=z_shear, nz_shear=nz_shear, args=args)
 
 	# Fixes the random seed for the model
 	seeded_model = numpyro.handlers.seed(wrapped_model, PRNGKey)
@@ -132,5 +139,5 @@ def run(box_size, nc, field_size, field_npix, sigma_e, galaxy_density, photoz, z
 	jnp.savez(fname, traces=traces)   
 	return traces
 
-#run([400., 400., 4000.], [4,4,40], 20, 128, 0.25, 10, 'mean_shift', z_shear, nz_shear, 'tracers_mean_shift')
+run([400., 400., 4000.], [4,4,40], 20, 128, 0.25, 10, 'gaussian_outliers', z_shear, nz_shear, 'tracers_gaussian_outliers', 1)
 

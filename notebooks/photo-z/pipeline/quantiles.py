@@ -11,7 +11,7 @@ Based on https://github.com/LSSTDESC/qp/blob/main/nb/quantile_parameterization_d
 """
 
 
-def quantile(nzs, zs):
+def quantile(nzs, zs, dz):
 	E0 = qp.Ensemble(qp.interp, dict(xvals=zs, yvals=nzs))
 	
 	epsilon = 1e-15
@@ -22,11 +22,11 @@ def quantile(nzs, zs):
 	return zs, sol_0
 
 
-def run(nzs, zs, N):	
+def run(nzs, zs, N, dz):	
  	sol, xs = [], []
 
  	for i in range(N):
- 		x_0, sol_0 = quantile(nzs[i], zs)
+ 		x_0, sol_0 = quantile(nzs[i], zs, dz)
 
  		# We use scipy such that the interpolation behaves better with the forward model.
  		sol_0 = interp1d(x_0, sol_0, fill_value = "extrapolate")
