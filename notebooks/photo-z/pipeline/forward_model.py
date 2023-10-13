@@ -29,9 +29,42 @@ f = jnp.load("mock_observations.npz")
 z_shear = f['z_shear']
 nz_shear_obs = f['nz_shear']
 nz_shear_gt = f['nz_truth']
-nz_shear = nz_shear_obs
+nz_shear = nz_shear_gt
 
 method = sys.argv[1]
+
+
+def meanshift(z_shear, nz_shear, args):
+    # args = [0.01, 2.5, 0, 0.1]
+    bw, zmax, mean, std = args
+    # args here will be bw, zmax, mean and std
+    nz_shears = [jc.redshift.kde_nz(z_shear,  nz_shear[i,:], bw=bw, zmax=zmax) for i in range(nz_shear.shape[0])] 
+    nzs_s_sys = [jc.redshift.systematic_shift(nzi, numpyro.sample('dz%d'%i, dist.Normal(mean, std)), zmax=zmax) for i, nzi in enumerate(nz_shears)]
+    return nzs_s_sys
+
+
+def rec_moments(z_shear, nz_shear, args):
+    # args here will be N_moments equal in length to the number of bins
+    # and shifts to each moment
+    # args = [[7,8,4,4,4], [0.1, 0.1, 0.1, 0.1, 0.1]]
+    N_moments, shifts = args
+    _, nzs_s_sys = pme.run(nz_shear, z_shear, len(nz_shear), N_moments, shifts)   
+    return nzs_s_sys
+
+
+def rec_qp(z_shear, nz_shear, args):
+    # args here will be dz, not yet implemented, dz=0.01
+    dz = args
+    _, nzs_s_sys = qn.run(nz_shear, z_shear, len(nz_shear), dz)
+    return nzs_s_sys
+
+
+def outliers(z_shear, nz_shear, args):
+    # args here will be the mean, std and outliers matrix
+    # args = [0, 0.01, jnp.zeros((len(nz_shear), len(nz_shear)))]
+    dz, std_b, c = args
+    _, nzs_s_sys = go.run(nz_shear, z_shear, len(nz_shear), dz, std_b, c)
+    return nzs_s_sys
 
 
 def forward_model(box_size, # In Mpc/h
@@ -57,36 +90,11 @@ def forward_model(box_size, # In Mpc/h
     # Generate lightcone density planes through an nbody
     density_planes = get_density_planes(cosmo, box_size=box_size, nc=nc, neural_spline_params=params)
 
-    nz_shear = nz_shear_obs
-
     #Create photoz systematics parameters, and create derived nz 
-    if photoz == 'mean_shift':
-        # args = [0.01, 2.5, 0, 0.1]
-        bw, zmax, mean, std = args
-        # args here will be bw, zmax, mean and std
-        nz_shears = [jc.redshift.kde_nz(z_shear,  
-                                    nz_shear[i,:], 
-                                   bw=bw, zmax=zmax) for i in range(nz_shear.shape[0])] 
-        nzs_s_sys = [jc.redshift.systematic_shift(nzi, 
-                                            numpyro.sample('dz%d'%i, dist.Normal(mean, std)), 
-                                            zmax=zmax) 
-                for i, nzi in enumerate(nz_shears)]
-    elif photoz == 'pme':
-        # args here will be N_moments equal in length to the number of bins
-        # and shifts to each moment
-        # args = [[7,8,4,4,4], [0.1, 0.1, 0.1, 0.1, 0.1]]
-        N_moments, shifts = args
-        _, nzs_s_sys = pme.run(nz_shear, z_shear, len(nz_shear), N_moments, shifts)   
-    elif photoz == 'quantiles':
-        # args here will be dz, not yet implemented, dz=0.01
-        dz = args
-        _, nzs_s_sys = qn.run(nz_shear, z_shear, len(nz_shear), dz)
-    elif photoz == 'gaussian_outliers':
-        # args here will be the mean, std and outliers matrix
-        # args = [0, 0.01, jnp.zeros((len(nz_shear), len(nz_shear)))]
-        dz, std_b, c = args
-        
-        _, nzs_s_sys = go.run(nz_shear, z_shear, len(nz_shear), dz, std_b, c)
+    if photoz == 'mean_shift': nzs_s_sys = meanshift(z_shear, nz_shear, args)
+    elif photoz == 'pme': nzs_s_sys = rec_moments(z_shear, nz_shear,args)
+    elif photoz == 'quantiles': nzs_s_sys = rec_qp(z_shear, nz_shear,args)
+    elif photoz == 'gaussian_outliers': nzs_s_sys = outliers(z_shear, nz_shear,args)
     
     # Defining the coordinate grid for lensing map
     xgrid, ygrid = jnp.meshgrid(jnp.linspace(0, field_size, field_npix, endpoint=False), # range of X coordinates
@@ -133,5 +141,5 @@ def run(box_size, nc, field_size, field_npix, sigma_e, galaxy_density, photoz, z
 	jnp.savez(fname, traces=traces)   
 	return traces
 
-run([400., 400., 4000.], [4,4,40], 20, 128, 0.25, 10, str(method), z_shear, nz_shear, 'tracers_'+str(method), [0, 0.01, jnp.zeros((len(nz_shear), len(nz_shear)))])
+run([400., 400., 4000.], [4,4,40], 20, 128, 0.25, 10, str(method), z_shear, nz_shear, 'tracers_'+str(method), 1)
 
