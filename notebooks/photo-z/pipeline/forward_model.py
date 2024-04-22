@@ -89,7 +89,7 @@ def forward_model(box_size, # In Mpc/h
                         h=h, n_s=n_s, w0=w0, Omega_k=0., wa=0.)
     # Generate lightcone density planes through an nbody
     density_planes = get_density_planes(cosmo, box_size=box_size, nc=nc, neural_spline_params=params)
-
+    jnp.savez("density_planes.npz", density_planes=density_planes)
     #Create photoz systematics parameters, and create derived nz 
     if photoz == 'mean_shift': nzs_s_sys = meanshift(z_shear, nz_shear, args)
     elif photoz == 'pme': nzs_s_sys = rec_moments(z_shear, nz_shear,args)
@@ -141,5 +141,5 @@ def run(box_size, nc, field_size, field_npix, sigma_e, galaxy_density, photoz, z
 	jnp.savez(fname, traces=traces)   
 	return traces
 
-run([400., 400., 4000.], [4,4,40], 20, 128, 0.25, 10, str(method), z_shear, nz_shear, 'tracers_'+str(method), 1)
+run([400., 400., 4000.], [64,64,640], 20, 128, 0.25, 10, str(method), z_shear, nz_shear, 'tracers_'+str(method), 1)
 
