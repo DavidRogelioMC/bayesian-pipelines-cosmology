@@ -64,7 +64,7 @@ def run(nzs, zs, Nbins, dz, std_b, c):
 		print()
 		dnGdz, zgrid = get_dnGdz(nzs[i], zs, Nbins, i, dz, std_b)
 		sol_0 = reconstructed_pdf(dnGdz, c, i, Nbins)
-		sol_0 = interp1d(zgrid, sol_0*np.trapz(nzs[i])/np.trapz(sol_0), fill_value = "extrapolate")
+		sol_0 = interp1d(zgrid, sol_0*np.trapezoid(nzs[i])/np.trapezoid(sol_0), fill_value = "extrapolate")
 
 		sol.append(sol_0)
 	return zgrid, sol

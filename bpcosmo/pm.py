@@ -15,6 +15,8 @@ import haiku as hk
 
 from jaxpm.painting import cic_paint, cic_read
 from jaxpm.kernels import gradient_kernel, laplace_kernel, longrange_kernel
+#from jaxpm.kernels import * # cambio
+#from jaxpm.kernels import invlaplace_kernel, longrange_kernel, gradient_kernel
 from jaxpm.nn import NeuralSplineFourierFilter
 
 __all__ = [
@@ -30,15 +32,24 @@ def linear_field(mesh_shape, box_size, pk):
   """
     Generate initial conditions.
     """
-  kvec = fftk(mesh_shape)
-  kmesh = sum(
-      (kk / box_size[i] * mesh_shape[i])**2 for i, kk in enumerate(kvec))**0.5
+  #dummy = jnp.zeros(mesh_shape)
+  #kvec = fftk(dummy)
+
+  Nx, Ny, Nz = mesh_shape
+
+  kx = jnp.fft.fftfreq(Nx)
+  ky = jnp.fft.fftfreq(Ny)
+  kz = jnp.fft.rfftfreq(Nz)   
+
+  kx, ky, kz = jnp.meshgrid(kx, ky, kz, indexing='ij')
+
+  kvec = (kx, ky, kz)
+
+  kmesh = sum( (kk / box_size[i] * mesh_shape[i])**2 for i, kk in enumerate(kvec) )**0.5
   pkmesh = pk(kmesh) * (mesh_shape[0] * mesh_shape[1] * mesh_shape[2]) / (
       box_size[0] * box_size[1] * box_size[2])
-
-  field = numpyro.sample(
-      'initial_conditions',
-      dist.Normal(jnp.zeros(mesh_shape), jnp.ones(mesh_shape)))
+   
+  field = numpyro.sample( 'initial_conditions', dist.Normal( jnp.zeros(mesh_shape), jnp.ones(mesh_shape) ) )
 
   field = jnp.fft.rfftn(field) * pkmesh**0.5
   field = jnp.fft.irfftn(field)
@@ -81,8 +92,7 @@ def get_density_planes(
   # Create a small function to generate the matter power spectrum
   k = jnp.logspace(-4, 1, 256)
   pk = jc.power.linear_matter_power(cosmology, k)
-  pk_fn = lambda x: jc.scipy.interpolate.interp(x.reshape([-1]), k, pk
-                                                ).reshape(x.shape)
+  pk_fn = lambda x: jc.scipy.interpolate.interp(x.reshape([-1]), k, pk).reshape(x.shape)
 
   # Create initial conditions
   initial_conditions = linear_field(nc, box_size, pk_fn)
@@ -103,14 +113,28 @@ def get_density_planes(
       """
     pos, vel = state
 
-    kvec = fftk(nc)
+    # CAMNIO kvec = fftk(nc)
+    
+    Nx, Ny, Nz = nc
+
+    kx = jnp.fft.fftfreq(Nx)
+    ky = jnp.fft.fftfreq(Ny)
+    kz = jnp.fft.rfftfreq(Nz)
+
+    kx, ky, kz = jnp.meshgrid(kx, ky, kz, indexing='ij')
+
+    kvec = (kx, ky, kz)
 
     delta = cic_paint(jnp.zeros(nc), pos)
 
     delta_k = jnp.fft.rfftn(delta)
 
     # Computes gravitational potential
+    print(type(kvec))
+    print(kvec)
     pot_k = delta_k * laplace_kernel(kvec) * longrange_kernel(kvec, r_split=0)
+    #pot_k = delta_k * invlaplace_kernel(kvec) * longrange_kernel(kvec, r_split=0)
+    
 
     # Apply a correction filter
     if params is not None:
